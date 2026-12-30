@@ -39,13 +39,23 @@ push_to_remote() {
         return 1
     fi
     
-    # Push current branch with tags
-    # Use + to allow update even if it's not a fast-forward
-    # This is safer than --mirror for GitLab which has protected refs
-    if git -C "$REPO_DIR" push "$remote_name" "$CURRENT_BRANCH"+ 2>&1; then
+    # Push current branch
+    # GitLab may reject simple pushes if the branch doesn't exist on remote
+    # Use: git push <remote> <branch> - this works for existing branches
+    # For new repos, we may need to set upstream first
+    
+    # Try pushing the current branch
+    local PUSH_RESULT=0
+    if git -C "$REPO_DIR" push "$remote_name" "$CURRENT_BRANCH" 2>&1; then
         echo "  ✓ $remote_name pushed successfully"
         return 0
     else
+        # If push fails, try setting upstream and pushing again
+        echo "  ⚠ Direct push failed, trying upstream setup..."
+        git -C "$REPO_DIR" push --set-upstream "$remote_name" "$CURRENT_BRANCH" 2>&1 && {
+            echo "  ✓ $remote_name pushed with upstream setup"
+            return 0
+        }
         echo "  ✗ $remote_name push failed"
         return 1
     fi
